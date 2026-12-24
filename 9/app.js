@@ -8,7 +8,8 @@ var indexRouter = require('./routes/index');
 var usersRouter = require('./routes/users');
 
 var app = express();
-
+const passport = require('passport');
+const LocalStrategy = require('passport-local').Strategy;
 // view engine setup
 app.set('views', path.join(__dirname, 'views'));
 app.set('view engine', 'jade');
@@ -21,59 +22,25 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 app.use('/', indexRouter);
 app.use('/users', usersRouter);
-
-var passport = require('passport');
-var LocalStrategy = require('passport-local').Strategy;
-var session = require('express-session');
+app.use(passport.initialize());
 
 passport.use(new LocalStrategy(
-  function(username, password, done) {
-    if (username === 'student' && password === '1234') {
-      return done(null, { id: 1, username: 'student' });
-    } else {
-      return done(null, false, { message: 'Invalid username or password' });
-    }
-  }
+    { usernameField: 'user', passwordField: 'password' },
+    (username, password, done) =>
+        done(null, username === 'student' &&
+        password === '12345' && { username })
 ));
 
-passport.serializeUser(function(user, done) {
-  done(null, user.id);
-});
-
-passport.deserializeUser(function(id, done) {
-  if (id === 1) {
-    done(null, { id: 1, username: 'student' });
-  } else {
-    done(null, false);
-  }
-});
-
-app.use(session({
-  secret: 'fsd-secret-key',
-  resave: false,
-  saveUninitialized: false
+app.post('/login', passport.authenticate('local', {
+    session: false,
+    successRedirect: '/success',
+    failureRedirect: '/failure'
 }));
 
-app.use(passport.initialize());
-app.use(passport.session());
-
-app.post('/login', passport.authenticate('local'), function(req, res) {
-  res.send('Login Successful! Welcome ' + req.user.username);
-});
-
-app.get('/profile', function(req, res) {
-  if (req.isAuthenticated()) {
-    res.send('Welcome ' + req.user.username);
-  } else {
-    res.status(401).send('Please Login First');
-  }
-});
-
-app.get('/logout', function(req, res, next) {
-  req.logout(function(err) {
-    if (err) { return next(err); }
-    res.send('Logout Successful');
-  });
+app.get(['/success', '/failure'], (req, res) => {
+    res.send(req.path === '/success'
+        ? 'Login Successful! Welcome Student.'
+        : 'Invalid Username or Password');
 });
 
 // catch 404 and forward to error handler
