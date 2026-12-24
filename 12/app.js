@@ -9,7 +9,6 @@ var usersRouter = require('./routes/users');
 
 var app = express();
 
-// view engine setup
 app.set('views', path.join(__dirname, 'views'));
 app.set('view engine', 'jade');
 
@@ -21,52 +20,35 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 app.use('/', indexRouter);
 app.use('/users', usersRouter);
+const j = require('jsonwebtoken');
 
-var jwt = require('jsonwebtoken');
-var JWT_SECRET = 'myJWTSecretKey';
+app.post('/login', (req, res) =>
+    req.body.username == 'admin' && req.body.password == '1234'
+    ? res.json({token: j.sign({username:'admin'}, 'vvce', {expiresIn:'1h'})})
+    : res.status(401).send('Invalid credentials')
+);
 
-app.post('/login', function(req, res) {
-  var username = req.body.username;
-  var password = req.body.password;
-  if (username === 'student' && password === '1234') {
-    var token = jwt.sign({ username: username }, JWT_SECRET, { expiresIn: '1h' });
-    res.json({ message: 'Login Successful', token: token });
-  } else {
-    res.status(401).send('Invalid Username or Password');
-  }
-});
-
-function verifyToken(req, res, next) {
-  var authHeader = req.headers['authorization'];
-  var token = authHeader && authHeader.split(' ')[1];
-  if (!token) {
-    return res.status(401).send('Access Denied. Token Missing');
-  }
-  jwt.verify(token, JWT_SECRET, function(err, decoded) {
-    if (err) {
-      return res.status(403).send('Invalid or Expired Token');
+app.get('/home', (req, res) => {
+    try {
+        res.send('Welcome ' + j.verify(
+            (req.headers.authorization || '').split(' ')[1], 'vvce').username);
+    } catch {
+        res.status(401).send('Invalid or expired token');
     }
-    req.user = decoded;
-    next();
-  });
-}
-
-app.get('/profile', verifyToken, function(req, res) {
-  res.send('Welcome ' + req.user.username);
 });
 
-// catch 404 and forward to error handler
+
 app.use(function(req, res, next) {
   next(createError(404));
 });
 
-// error handler
+
 app.use(function(err, req, res, next) {
-  // set locals, only providing error in development
+  
   res.locals.message = err.message;
   res.locals.error = req.app.get('env') === 'development' ? err : {};
 
-  // render the error page
+
   res.status(err.status || 500);
   res.render('error');
 });
